@@ -1,0 +1,58 @@
+services:
+  trtllm:
+    image: nvcr.io/nvidia/tensorrt-llm/release:1.0.0
+    container_name: trtllm
+    command: >
+      bash -lc "trtllm-serve '${MODEL_NAME:-nvidia/Qwen3-30B-A3B-FP4}' --host 0.0.0.0 --port 8000 ${MULTIMODAL_CONFIG:+--extra_llm_api_options /config/extra-llm-api-config.yml}"
+    ports:
+      - "${TRTLLM_PORT:-8000}:8000"
+    # give the container the RTX 5090 and other Blackwell GPUs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      # Hugging Face token for model downloads (required for gated models)
+      - HUGGING_FACE_HUB_TOKEN=${HUGGING_FACE_HUB_TOKEN:-}
+      # Logging verbosity
+      - TLLM_LOG_LEVEL=${TLLM_LOG_LEVEL:-INFO}
+      # Enable multimodal support (set to 'true' for multimodal models)
+      - MULTIMODAL_CONFIG=${MULTIMODAL_CONFIG:-}
+    volumes:
+      # persist model + engine caches between runs
+      - ./data/hf:/data/hf
+      - ./data/trtllm:/data/trtllm
+      # mount the default HF cache path too (most reliable)
+      - ./data/hf-cache:/root/.cache/huggingface
+      # mount multimodal config file
+      - ./extra-llm-api-config.yml:/config/extra-llm-api-config.yml:ro
+    shm_size: "2g"
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    restart: unless-stopped
+
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    depends_on:
+      - trtllm
+    ports:
+      - "${WEBUI_PORT:-3000}:8080"
+    environment:
+      # Point Open WebUI at our TRT-LLM OpenAI-compatible server
+      - OPENAI_API_BASE_URL=http://trtllm:8000/v1
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-tensorrt_llm}
+      # Default model configuration
+      - DEFAULT_MODEL=${MODEL_NAME:-nvidia/Qwen3-30B-A3B-FP4}
+      - ENABLE_MODEL_SELECTOR=${ENABLE_MODEL_SELECTOR:-true}
+      - WEBUI_AUTH=${WEBUI_AUTH:-false}
+    volumes:
+      - open-webui:/app/backend/data
+    restart: unless-stopped
+
+volumes:
+  open-webui:

@@ -1,0 +1,5 @@
+# Configuration for multimodal models
+# Required because TRT-LLM multimodal is not compatible with kv_cache_reuse
+# and multimodal models require chat_template (Chat API only)
+kv_cache_config:
+    enable_block_reuse: false
