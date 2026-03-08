@@ -1,11 +1,12 @@
 # TensorRT-LLM + Open WebUI
 
-A Docker-based solution for running NVIDIA TensorRT-LLM optimized models with Open WebUI. This project was specifically created to enable **RTX 5090** and other Blackwell-architecture GPUs to run **FP4 quantized models** efficiently, addressing challenges with VLLM compatibility.
+A Docker-based solution for running NVIDIA TensorRT-LLM optimized models with Open WebUI. Originally created to enable **RTX 5090** and other Blackwell-architecture GPUs to run **FP4 quantized models** efficiently, this setup works on **any NVIDIA GPU with compute capability 8.0+** (Ampere, Ada Lovelace, Hopper, Blackwell).
 
 ## 🚀 Why This Project?
 
-- **Blackwell GPU Support**: Optimized for RTX 5090 and other Blackwell cards
-- **FP4 Model Support**: Run FP4 quantized models that may not work well with VLLM
+- **Broad GPU Support**: Works on RTX 30-series (Ampere), RTX 40-series (Ada), RTX 50-series (Blackwell), and datacenter GPUs
+- **FP4 Model Support**: Run FP4 quantized models on Blackwell GPUs
+- **FP16/INT8/AWQ Support**: Run standard models on Ampere and Ada GPUs
 - **Easy Setup**: Get up and running with just a few commands
 - **OpenAI-Compatible API**: Works with Open WebUI and other OpenAI-compatible clients
 
@@ -22,7 +23,7 @@ If you've been wrestling with VLLM on Blackwell GPUs, you're not alone. This pro
 ### Prerequisites
 
 - Docker & Docker Compose
-- NVIDIA GPU with appropriate drivers (especially Blackwell-series like RTX 5090)
+- NVIDIA GPU with compute capability 8.0+ (RTX 3090, RTX 4090, RTX 5090, A100, etc.)
 - [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)
 - Hugging Face account and token (only required for **gated models** like Llama; public models work without it)
 
@@ -44,14 +45,18 @@ If you've been wrestling with VLLM on Blackwell GPUs, you're not alone. This pro
 
 4. **Choose your model** (optional)
    
-   Edit the `MODEL_NAME` in `.env` or keep the default. Browse available models at:
+   Edit the `MODEL_NAME` in `.env`. Choose a model appropriate for your GPU:
    
-   **🔍 https://huggingface.co/nvidia**
+   | GPU Generation | VRAM | Recommended Models |
+   |---|---|---|
+   | **Blackwell** (RTX 5090) | 32GB | `nvidia/Qwen3-30B-A3B-FP4` (FP4 quantized) |
+   | **Ada** (RTX 4090) | 24GB | `nvidia/Qwen2.5-7B-Instruct` (FP16) |
+   | **Ampere** (RTX 3090) | 24GB | `nvidia/Qwen2.5-7B-Instruct` (FP16) |
    
-   Look for models optimized for TensorRT-LLM, especially:
-   - **FP4 quantized models** (e.g., models with `FP4` in the name)
-   - Models tagged with `tensorrt-llm`
-   - Models optimized for inference
+   Browse more models at **🔍 https://huggingface.co/nvidia**
+   
+   > **Note:** FP4 models require Blackwell GPUs with native FP4 hardware.
+   > Ampere/Ada GPUs should use FP16, INT8, or AWQ quantized models.
 
 5. **Start the services**
    ```bash
@@ -128,13 +133,17 @@ Browse NVIDIA's TensorRT-LLM optimized models:
 
 **https://huggingface.co/nvidia**
 
-### Recommended Model Types
+### Recommended Model Types by GPU
 
-- **FP4 Quantized**: Best for Blackwell GPUs like RTX 5090
-  - Example: `nvidia/Qwen3-30B-A3B-FP4`  
-  
-- **AWQ/INT4**: Alternative quantization formats
-- **Original Models**: Any model that TensorRT-LLM supports
+| Quantization | Best For | Example |
+|---|---|---|
+| **FP4** | Blackwell (RTX 5090+) — native hardware FP4 | `nvidia/Qwen3-30B-A3B-FP4` |
+| **FP16** | Any GPU with enough VRAM (universal) | `nvidia/Qwen2.5-7B-Instruct` |
+| **AWQ/INT4** | Fitting larger models in limited VRAM | Various AWQ checkpoints |
+| **INT8** | Good balance of speed and memory | Various GPTQ/INT8 checkpoints |
+
+> **Rule of thumb:** FP16 models need ~2x the parameter count in GB of VRAM (e.g., 8B params ≈ 16GB).
+> Quantized models (AWQ/INT4/INT8) typically need ~1x or less.
 
 ### Model Naming
 
@@ -144,24 +153,32 @@ TensorRT-LLM uses Hugging Face model identifiers:
 ```
 
 Examples:
-- `nvidia/Qwen3-30B-A3B-FP4`
-- `meta-llama/Meta-Llama-3-8B-Instruct` (if you have access)
+- `nvidia/Qwen3-30B-A3B-FP4` (Blackwell FP4)
+- `nvidia/Qwen2.5-7B-Instruct` (FP16, any GPU)
+- `nvidia/Qwen2.5-14B-Instruct` (FP16, 32GB+ VRAM)
 
 ## 🧪 Models Tested
 
-Here's what we've tested on RTX 5090 (32GB VRAM):
+### RTX 5090 — Blackwell (32GB VRAM)
 
 | Model | Status | Notes |
 |-------|--------|-------|
-| `nvidia/Qwen3-30B-A3B-FP4` | ✅ **Works** | Recommended! Solid performance |
+| `nvidia/Qwen3-30B-A3B-FP4` | ✅ **Works** | Recommended for Blackwell! Solid performance |
 | `nvidia/Qwen2.5-VL-7B-Instruct-FP4` | ❌ Didn't work | Multimodal - not working yet despite config attempts |
 | `nvidia/Llama-4-Scout-17B-16E-Instruct-FP4` | ⚠️ Too large | **56GB VRAM required!** Don't let the "17B" fool you—MoE models are HUGE. Requires HF token. |
 | `nvidia/Phi-4-multimodal-instruct-FP4` | ❌ Didn't work | Multimodal - not working yet despite config attempts |
+
+### RTX 3090 — Ampere (24GB VRAM)
+
+| Model | Status | Notes |
+|-------|--------|-------|
+| `nvidia/Qwen2.5-7B-Instruct` | ✅ **Works** | FP16, ~18GB VRAM used. Fast streaming via PyTorch backend |
 
 **💡 Pro Tips:**
 - **Text-only models work great!** Stick with these for now
 - **Multimodal models are a work in progress** - configuration needs more investigation
 - MoE (Mixture of Experts) models like Llama-Scout have massive VRAM requirements despite "small" parameter counts
+- FP4 models only work on Blackwell GPUs — use FP16/AWQ on older hardware
 - Always check the model card for actual memory requirements!
 
 Tested your own model? Open a PR and add it to the table!
@@ -338,12 +355,15 @@ tar -czf tensorrt-backup-$(date +%Y%m%d).tar.gz data/
 
 ## 📊 Performance Notes
 
-### RTX 5090 & Blackwell Cards
+### GPU Architecture Support
 
-This setup is optimized for NVIDIA Blackwell architecture:
-- **Native FP4 Support**: Hardware-accelerated FP4 computation
-- **High Memory Bandwidth**: Excellent for large models
-- **TensorRT Optimizations**: Custom kernels for Blackwell
+| Architecture | GPUs | FP4 | FP16 | INT8/AWQ | Notes |
+|---|---|---|---|---|---|
+| **Blackwell** (SM 100+) | RTX 5090 | ✅ Native | ✅ | ✅ | Best FP4 performance |
+| **Ada Lovelace** (SM 89) | RTX 4090, 4080 | ❌ | ✅ | ✅ | Great FP16/INT8 performance |
+| **Ampere** (SM 86/80) | RTX 3090, A100 | ❌ | ✅ | ✅ | Widely tested, solid support |
+
+`trtllm-serve` automatically detects your GPU and builds optimized kernels for your specific architecture. The PyTorch backend uses `torch.compile` with CUDA graphs for maximum throughput.
 
 ### Why Not VLLM?
 
@@ -354,19 +374,20 @@ While VLLM is excellent, it can have compatibility issues with:
 
 TensorRT-LLM is NVIDIA's official inference solution and generally has better support for the latest hardware.
 
-## 💻 Development Rig
+## 💻 Tested Rigs
 
-This project was developed and tested on:
-
-**Hardware:**
+**Rig 1 (Original):**
 - GPU: NVIDIA GeForce RTX 5090 (32GB VRAM)
 - Driver: 580.95.05 (Open Source)
 - CUDA: 13.0
-
-**Software:**
 - OS: Ubuntu 24.04.3 LTS
 - Kernel: 6.14.0-33-generic
 - Docker with NVIDIA Container Toolkit
+
+**Rig 2 (Community):**
+- GPU: NVIDIA GeForce RTX 3090 (24GB VRAM)
+- OS: Windows 11 + Docker Desktop (WSL2)
+- Model: `nvidia/Qwen2.5-7B-Instruct` (FP16)
 
 ## 🤝 Contributing
 
