@@ -386,6 +386,8 @@ TensorRT-LLM is NVIDIA's official inference solution and generally has better su
 
 **Rig 2 (Community):**
 - GPU: NVIDIA GeForce RTX 3090 (24GB VRAM)
+- Driver: 581.95
+- CUDA (container): 12.9
 - OS: Windows 11 + Docker Desktop (WSL2)
 - Model: `nvidia/Qwen2.5-7B-Instruct` (FP16)
 
